@@ -99,4 +99,50 @@ function odds(){
  G("o").innerHTML=`Chance per attempt: ${(p*100).toFixed(2)}%<br>Attempts for 50%: ${n(0.5)}<br>Attempts for 90%: ${n(0.9)}<br>Average attempts: ${(1/p).toFixed(1)}`;
 }
 render();renderMods();
+</script>
+<h2>Backup</h2>
+<div class="card">
+<button onclick="exportData()">Download backup file</button>
+<label>Restore from file <input type="file" accept=".json" onchange="importData(this)"></label>
+<input id="repo" placeholder="yourusername/poe2-backup">
+<input id="token" type="password" placeholder="GitHub token">
+<button onclick="ghSave()">Save to GitHub</button>
+<button onclick="ghLoad()">Load from GitHub</button>
+</div>
+<script>
+["repo","token"].forEach(k=>{G(k).value=localStorage.getItem("gh_"+k)||"";G(k).onchange=()=>localStorage.setItem("gh_"+k,G(k).value.trim());});
+const pack=()=>JSON.stringify({recipes:R,mods:M},null,1);
+function restore(text){
+ const d=JSON.parse(text.replace(/[<>]/g,""));
+ if(!Array.isArray(d.recipes)||!Array.isArray(d.mods))return alert("Not a backup file");
+ if(!confirm("Replace what's on this device with the backup?"))return;
+ R=d.recipes;M=d.mods;store();storeM();
+}
+function exportData(){
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([pack()],{type:"application/json"}));
+ a.download="poe2-backup.json";a.click();
+}
+function importData(el){if(el.files[0])el.files[0].text().then(restore).catch(()=>alert("Couldn't read that file"));el.value="";}
+async function gh(body){
+ const r=await fetch(`https://api.github.com/repos/${G("repo").value.trim()}/contents/backup.json`,{method:body?"PUT":"GET",cache:"no-store",headers:{Authorization:"Bearer "+G("token").value.trim(),Accept:"application/vnd.github+json"},body:body&&JSON.stringify(body)});
+ if(r.status===404&&!body)return null;
+ if(!r.ok)throw new Error("GitHub error "+r.status);
+ return r.json();
+}
+async function ghSave(){
+ try{
+  const old=await gh();
+  if(old&&!confirm("Overwrite the backup on GitHub?"))return;
+  await gh({message:"Backup",content:btoa(unescape(encodeURIComponent(pack()))),sha:old?old.sha:undefined});
+  alert("Saved");
+ }catch(e){alert(e.message);}
+}
+async function ghLoad(){
+ try{
+  const f=await gh();
+  if(!f)return alert("No backup found. Check the repo name.");
+  restore(decodeURIComponent(escape(atob(f.content.replace(/\n/g,"")))));
+ }catch(e){alert(e.message);}
+}
 </script></body></html>
