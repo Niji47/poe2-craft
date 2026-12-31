@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PoE2 Craft Log</title>
+<style>
+body{font-family:sans-serif;background:#14110f;color:#e8dcc0;max-width:700px;margin:auto;padding:12px}
+input,textarea,button{width:100%;margin:4px 0;padding:8px;background:#241e1a;color:#e8dcc0;border:1px solid #5a4a3a;border-radius:6px;box-sizing:border-box}
+button{background:#7a5a2a;cursor:pointer}
+.card{background:#1d1814;border:1px solid #4a3a2a;border-radius:8px;padding:10px;margin:10px 0}
+h1,h2{color:#d4a84a}
+table{width:100%;border-collapse:collapse}
+td,th{border-bottom:1px solid #3a2e24;padding:4px;text-align:left;font-size:14px}
+.row{display:flex;gap:6px}.row>*{flex:1}
+</style></head><body>
+<h1>PoE2 Craft Log</h1>
+
+<h2>Mod table</h2>
+<div class="card">
+<input id="base" placeholder="Item base / mod pool (e.g. Quarterstaff prefixes)">
+<div class="row">
+<input id="mname" placeholder="Mod name">
+<input id="mw" type="number" placeholder="Weight">
+</div>
+<button onclick="addMod()">Add mod</button>
+<input id="mq" placeholder="Filter pool..." oninput="renderMods()">
+<div id="mods"></div>
+</div>
+
+<h2>Odds calculator</h2>
+<div class="card">
+<div class="row">
+<input id="w" type="number" placeholder="Wanted weight">
+<input id="t" type="number" placeholder="Total weight">
+</div>
+<button onclick="odds()">Calculate</button>
+<div id="o"></div>
+</div>
+
+<h2>New recipe</h2>
+<div class="card">
+<input id="item" placeholder="Item">
+<input id="league" placeholder="League / patch">
+<input id="goal" placeholder="Goal">
+<textarea id="steps" rows="6" placeholder="Steps, one per line"></textarea>
+<input id="cost" placeholder="Currency used / cost">
+<textarea id="notes" rows="3" placeholder="Notes"></textarea>
+<button onclick="save()">Save recipe</button>
+</div>
+
+<h2>Saved recipes</h2>
+<input id="q" placeholder="Search..." oninput="render()">
+<div id="list"></div>
+
+<script>
+const G=id=>document.getElementById(id);
+let R=JSON.parse(localStorage.getItem("poe2craft")||"[]");
+let M=JSON.parse(localStorage.getItem("poe2mods")||"[]");
+function store(){localStorage.setItem("poe2craft",JSON.stringify(R));render();}
+function storeM(){localStorage.setItem("poe2mods",JSON.stringify(M));renderMods();}
+function save(){
+ if(!G("item").value)return;
+ R.unshift({item:G("item").value,league:G("league").value,goal:G("goal").value,steps:G("steps").value,cost:G("cost").value,notes:G("notes").value});
+ ["item","league","goal","steps","cost","notes"].forEach(i=>G(i).value="");
+ store();
+}
+function del(i){if(confirm("Delete?")){R.splice(i,1);store();}}
+function render(){
+ const q=G("q").value.toLowerCase();
+ G("list").innerHTML=R.map((r,i)=>({r,i})).filter(x=>JSON.stringify(x.r).toLowerCase().includes(q)).map(({r,i})=>
+ `<div class="card"><b>${r.item}</b> - ${r.league}<br><i>${r.goal}</i>
+ <ol>${r.steps.split("\n").filter(Boolean).map(s=>"<li>"+s+"</li>").join("")}</ol>
+ <div>Cost: ${r.cost}</div><div>${r.notes}</div>
+ <button onclick="del(${i})">Delete</button></div>`).join("");
+}
+function addMod(){
+ if(!G("mname").value||!G("mw").value)return;
+ M.push({base:G("base").value,name:G("mname").value,w:+G("mw").value});
+ G("mname").value="";G("mw").value="";storeM();
+}
+function delMod(i){M.splice(i,1);storeM();}
+function pick(i){
+ const b=M[i].base;
+ G("w").value=M[i].w;
+ G("t").value=M.filter(m=>m.base===b).reduce((a,m)=>a+m.w,0);
+ odds();
+}
+function renderMods(){
+ const q=G("mq").value.toLowerCase();
+ const tot={};M.forEach(m=>tot[m.base]=(tot[m.base]||0)+m.w);
+ G("mods").innerHTML="<table><tr><th>Pool</th><th>Mod</th><th>Wt</th><th>%</th><th></th></tr>"+
+ M.map((m,i)=>({m,i})).filter(x=>(x.m.base+x.m.name).toLowerCase().includes(q)).map(({m,i})=>
+ `<tr><td>${m.base}</td><td>${m.name}</td><td>${m.w}</td><td>${(m.w/tot[m.base]*100).toFixed(1)}</td>
+ <td><button onclick="pick(${i})">Use</button><button onclick="delMod(${i})">X</button></td></tr>`).join("")+"</table>";
+}
+function odds(){
+ const p=G("w").value/G("t").value;
+ if(!(p>0&&p<=1)){G("o").innerText="Check your numbers";return;}
+ const n=x=>p==1?1:Math.ceil(Math.log(1-x)/Math.log(1-p));
+ G("o").innerHTML=`Chance per attempt: ${(p*100).toFixed(2)}%<br>Attempts for 50%: ${n(0.5)}<br>Attempts for 90%: ${n(0.9)}<br>Average attempts: ${(1/p).toFixed(1)}`;
+}
+render();renderMods();
+</script></body></html>
