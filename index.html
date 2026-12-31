@@ -1,122 +1,103 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PoE2 Craft Log</title>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
-body{font-family:sans-serif;background:#14110f;color:#e8dcc0;max-width:700px;margin:auto;padding:12px}
-input,textarea,button{width:100%;margin:4px 0;padding:8px;background:#241e1a;color:#e8dcc0;border:1px solid #5a4a3a;border-radius:6px;box-sizing:border-box}
-button{background:#7a5a2a;cursor:pointer}
-.card{background:#1d1814;border:1px solid #4a3a2a;border-radius:8px;padding:10px;margin:10px 0}
-h1,h2{color:#d4a84a}
-table{width:100%;border-collapse:collapse}
-td,th{border-bottom:1px solid #3a2e24;padding:4px;text-align:left;font-size:14px}
-.row{display:flex;gap:6px}.row>*{flex:1}
+body{font:17px/1.5 "Alegreya Sans",sans-serif;background:radial-gradient(circle at top,#2a3350,#141826 60%) fixed;color:#ece6d8;max-width:720px;margin:auto;padding:16px}
+h1,h2,h3,summary{font-family:"Alegreya SC",serif;color:#e3bd6f}
+h1{text-align:center;font-size:2.4rem;border-bottom:2px double #e3bd6f}
+h2{margin-top:36px}
+input,textarea,select,button{box-sizing:border-box;width:100%;margin:4px 0;padding:10px;font:inherit;background:#10131f;color:inherit;border:1px solid #47516f;border-radius:6px}
+:focus{outline:2px solid #e3bd6f}
+button{cursor:pointer;background:#2e3858;font-weight:700}
+button:hover{background:#3d4a73}
+.main{background:#e3bd6f;color:#141826;border-color:#e3bd6f}
+.main:hover{background:#f1d495}
+fieldset,.rec{background:#1d2336;border:1px solid #47516f;border-radius:10px;padding:14px;margin:16px 0}
+fieldset>b{display:inline-block;font:700 1.2rem "Alegreya SC",serif;color:#e3bd6f}
+summary{cursor:pointer;font-size:1.3rem}
+h3{border-top:1px solid #47516f;padding-top:10px;margin-bottom:4px}
+.avoid{color:#f4a590}.fix{color:#a8dca6}.cost{color:#e3bd6f}
+p{margin:4px 0;white-space:pre-wrap}
 </style></head><body>
 <h1>PoE2 Craft Log</h1>
 
-<h2>Mod table</h2>
-<div class="card">
-<input id="base" placeholder="Item base / mod pool (e.g. Quarterstaff prefixes)">
-<div class="row">
-<input id="mname" placeholder="Mod name">
-<input id="mw" type="number" placeholder="Weight">
-</div>
-<button onclick="addMod()">Add mod</button>
-<input id="mq" placeholder="Filter pool..." oninput="renderMods()">
-<div id="mods"></div>
-</div>
+<h2 id="formTitle">New craft</h2>
+<input id="item" placeholder="Item, e.g. Chiming Staff">
+<input id="league" placeholder="League or patch">
+<input id="goal" placeholder="Goal, e.g. +spell levels and cast speed">
+<div id="steps"></div>
+<button onclick="addStep()">Add step</button>
+<button class="main" onclick="save()">Save craft</button>
+<button onclick="clearForm()">Clear form</button>
 
-<h2>Odds calculator</h2>
-<div class="card">
-<div class="row">
-<input id="w" type="number" placeholder="Wanted weight">
-<input id="t" type="number" placeholder="Total weight">
-</div>
-<button onclick="odds()">Calculate</button>
-<div id="o"></div>
-</div>
-
-<h2>New recipe</h2>
-<div class="card">
-<input id="item" placeholder="Item">
-<input id="league" placeholder="League / patch">
-<input id="goal" placeholder="Goal">
-<textarea id="steps" rows="6" placeholder="Steps, one per line"></textarea>
-<input id="cost" placeholder="Currency used / cost">
-<textarea id="notes" rows="3" placeholder="Notes"></textarea>
-<button onclick="save()">Save recipe</button>
-</div>
-
-<h2>Saved recipes</h2>
-<input id="q" placeholder="Search..." oninput="render()">
+<h2>My crafts</h2>
+<input id="q" placeholder="Search" oninput="render()">
 <div id="list"></div>
 
-<script>
-const G=id=>document.getElementById(id);
-let R=JSON.parse(localStorage.getItem("poe2craft")||"[]");
-let M=JSON.parse(localStorage.getItem("poe2mods")||"[]");
-function store(){localStorage.setItem("poe2craft",JSON.stringify(R));render();}
-function storeM(){localStorage.setItem("poe2mods",JSON.stringify(M));renderMods();}
-function save(){
- if(!G("item").value)return;
- R.unshift({item:G("item").value,league:G("league").value,goal:G("goal").value,steps:G("steps").value,cost:G("cost").value,notes:G("notes").value});
- ["item","league","goal","steps","cost","notes"].forEach(i=>G(i).value="");
- store();
-}
-function del(i){if(confirm("Delete?")){R.splice(i,1);store();}}
-function render(){
- const q=G("q").value.toLowerCase();
- G("list").innerHTML=R.map((r,i)=>({r,i})).filter(x=>JSON.stringify(x.r).toLowerCase().includes(q)).map(({r,i})=>
- `<div class="card"><b>${r.item}</b> - ${r.league}<br><i>${r.goal}</i>
- <ol>${r.steps.split("\n").filter(Boolean).map(s=>"<li>"+s+"</li>").join("")}</ol>
- <div>Cost: ${r.cost}</div><div>${r.notes}</div>
- <button onclick="del(${i})">Delete</button></div>`).join("");
-}
-function addMod(){
- if(!G("mname").value||!G("mw").value)return;
- M.push({base:G("base").value,name:G("mname").value,w:+G("mw").value});
- G("mname").value="";G("mw").value="";storeM();
-}
-function delMod(i){M.splice(i,1);storeM();}
-function pick(i){
- const b=M[i].base;
- G("w").value=M[i].w;
- G("t").value=M.filter(m=>m.base===b).reduce((a,m)=>a+m.w,0);
- odds();
-}
-function renderMods(){
- const q=G("mq").value.toLowerCase();
- const tot={};M.forEach(m=>tot[m.base]=(tot[m.base]||0)+m.w);
- G("mods").innerHTML="<table><tr><th>Pool</th><th>Mod</th><th>Wt</th><th>%</th><th></th></tr>"+
- M.map((m,i)=>({m,i})).filter(x=>(x.m.base+x.m.name).toLowerCase().includes(q)).map(({m,i})=>
- `<tr><td>${m.base}</td><td>${m.name}</td><td>${m.w}</td><td>${(m.w/tot[m.base]*100).toFixed(1)}</td>
- <td><button onclick="pick(${i})">Use</button><button onclick="delMod(${i})">X</button></td></tr>`).join("")+"</table>";
-}
-function odds(){
- const p=G("w").value/G("t").value;
- if(!(p>0&&p<=1)){G("o").innerText="Check your numbers";return;}
- const n=x=>p==1?1:Math.ceil(Math.log(1-x)/Math.log(1-p));
- G("o").innerHTML=`Chance per attempt: ${(p*100).toFixed(2)}%<br>Attempts for 50%: ${n(0.5)}<br>Attempts for 90%: ${n(0.9)}<br>Average attempts: ${(1/p).toFixed(1)}`;
-}
-render();renderMods();
-</script>
 <h2>Backup</h2>
-<div class="card">
 <button onclick="exportData()">Download backup file</button>
 <label>Restore from file <input type="file" accept=".json" onchange="importData(this)"></label>
 <input id="repo" placeholder="yourusername/poe2-backup">
 <input id="token" type="password" placeholder="GitHub token">
 <button onclick="ghSave()">Save to GitHub</button>
 <button onclick="ghLoad()">Load from GitHub</button>
-</div>
+
 <script>
+const G=id=>document.getElementById(id);
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}};
+let R=read("poe2craft"),M=read("poe2mods"),editing=-1;
+const esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const FIELDS={do:"What to do",use:"Currency, essence or omen to use",ok:"What a good result looks like",avoid:"What to avoid",fix:"If it goes wrong, how to fix it"};
+const STATUS=["Can be fixed","Risky to fix","Bricked, start again"];
+// older entries stored steps as plain text
+const stepsOf=r=>Array.isArray(r.steps)?r.steps:String(r.steps||"").split("\n").filter(Boolean).map(t=>({do:t}));
+
+function addStep(s={}){
+ const f=document.createElement("fieldset");
+ f.innerHTML="<b></b>"+Object.entries(FIELDS).map(([k,l])=>`<textarea rows="2" data-k="${k}" placeholder="${l}">${esc(s[k])}</textarea>`).join("")+
+ `<input type="number" min="0" max="100" step="any" data-k="chance" placeholder="Chance of success per try (%), if known" value="${esc(s.chance)}"><input data-k="amount" placeholder="Estimated currency, e.g. about 10 Chaos Orbs" value="${esc(s.amount)}"><p class="cost"></p><select data-k="status">${STATUS.map(o=>`<option${s.status===o?" selected":""}>${o}</option>`).join("")}</select><button>Remove step</button>`;
+ f.querySelector("button").onclick=()=>{f.remove();number()};
+ const c=f.querySelector('[data-k="chance"]'),show=()=>f.querySelector(".cost").textContent=avg(c.value);
+ c.oninput=show;show();
+ G("steps").appendChild(f);number();
+}
+const avg=p=>p>0&&p<=100?"Average tries: about "+Math.ceil(100/p-1e-9):"";
+function number(){[...G("steps").children].forEach((f,i)=>f.querySelector("b").textContent="Step "+(i+1));}
+function clearForm(){editing=-1;["item","league","goal"].forEach(i=>G(i).value="");G("steps").innerHTML="";G("formTitle").textContent="New craft";addStep();}
+function keep(){localStorage.setItem("poe2craft",JSON.stringify(R));localStorage.setItem("poe2mods",JSON.stringify(M));render();}
+function save(){
+ if(!G("item").value.trim())return alert("Add an item name first");
+ const old=editing>=0?R[editing]:{};
+ const r={...old,item:G("item").value,league:G("league").value,goal:G("goal").value,
+ steps:[...G("steps").children].map(f=>Object.fromEntries([...f.querySelectorAll("[data-k]")].map(e=>[e.dataset.k,e.value])))};
+ if(editing>=0)R[editing]=r;else R.unshift(r);
+ keep();clearForm();
+}
+function edit(i){
+ const r=R[i];clearForm();editing=i;G("steps").innerHTML="";
+ ["item","league","goal"].forEach(k=>G(k).value=r[k]||"");
+ stepsOf(r).forEach(addStep);
+ G("formTitle").textContent="Editing craft";G("formTitle").scrollIntoView();
+}
+function del(i){if(confirm("Delete this craft?")){R.splice(i,1);keep();clearForm();}}
+function render(){
+ const q=G("q").value.toLowerCase();
+ const line=(label,v,c="")=>v?`<p class="${c}"><b>${label}:</b> ${esc(v)}</p>`:"";
+ G("list").innerHTML=R.map((r,i)=>JSON.stringify(r).toLowerCase().includes(q)?`<details class="rec"><summary>${esc(r.item)} ${esc(r.league)}</summary>
+ ${line("Goal",r.goal)}${line("Cost",r.cost)}${line("Notes",r.notes)}
+ ${stepsOf(r).map((s,n)=>`<h3>Step ${n+1}</h3>${line("Do",s.do)}${line("Use",s.use)}${line("Estimated currency",s.amount,"cost")}${line("Odds",avg(s.chance),"cost")}${line("Good result",s.ok)}${line("Avoid",s.avoid,"avoid")}${line("Fix",s.fix,"fix")}${line("If it fails",s.status)}`).join("")}
+ <button onclick="edit(${i})">Edit</button><button onclick="del(${i})">Delete</button></details>`:"").join("")||"<p>No crafts to show. Fill in the form above and save.</p>";
+}
+
 ["repo","token"].forEach(k=>{G(k).value=localStorage.getItem("gh_"+k)||"";G(k).onchange=()=>localStorage.setItem("gh_"+k,G(k).value.trim());});
 const pack=()=>JSON.stringify({recipes:R,mods:M},null,1);
 function restore(text){
- const d=JSON.parse(text.replace(/[<>]/g,""));
- if(!Array.isArray(d.recipes)||!Array.isArray(d.mods))return alert("Not a backup file");
+ const d=JSON.parse(text);
+ if(!Array.isArray(d.recipes))return alert("Not a backup file");
  if(!confirm("Replace what's on this device with the backup?"))return;
- R=d.recipes;M=d.mods;store();storeM();
+ R=d.recipes;M=d.mods||[];keep();clearForm();
 }
 function exportData(){
  const a=document.createElement("a");
@@ -145,4 +126,6 @@ async function ghLoad(){
   restore(decodeURIComponent(escape(atob(f.content.replace(/\n/g,"")))));
  }catch(e){alert(e.message);}
 }
-</script></body></html>
+clearForm();render();
+</script>
+</body></html>
